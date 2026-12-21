@@ -1,0 +1,84 @@
+# Chart ufficiale JupyterHub 4.5.0. SOLO prova su loopback, un account.
+hub:
+  activeServerLimit: 10
+  concurrentSpawnLimit: 3
+  db:
+    pvc:
+      storageClassName: microk8s-hostpath
+  config:
+    JupyterHub:
+      authenticator_class: shared-password
+      admin_access: false
+    Authenticator:
+      allow_all: false
+      allowed_users: [pilot]
+  extraEnv:
+    PILOT_PASSWORD:
+      valueFrom:
+        secretKeyRef:
+          name: unimore-test
+          key: password
+  extraConfig:
+    01-local: |
+      import os
+      c.SharedPasswordAuthenticator.user_password = os.environ.pop('PILOT_PASSWORD')
+      c.KubeSpawner.http_timeout = 300
+      c.KubeSpawner.delete_pvc = False
+      c.JupyterHub.template_vars = {'announcement_login': 'AiiDAlab UNIMORE · ambiente di prova'}
+proxy:
+  service:
+    type: ClusterIP
+  https:
+    enabled: false
+singleuser:
+  # KubeSpawner 7.2.1 (jupyterhub/kubespawner#915). Visualizzare gli eventi con kubectl.
+  events: false
+  image:
+    name: aiidalab/full-stack
+    tag: "2026.1034"
+    pullPolicy: IfNotPresent
+  cmd: ["start-singleuser.sh"]
+  defaultUrl: /apps/apps/home/start.ipynb
+  startTimeout: 900
+  cpu:
+    guarantee: 2
+    limit: 2
+  memory:
+    guarantee: 8G
+    limit: 8G
+  storage:
+    type: dynamic
+    capacity: 8Gi
+    homeMountPath: /home/jovyan
+    dynamic:
+      storageClass: microk8s-hostpath
+  extraPodConfig:
+    automountServiceAccountToken: false
+    hostAliases:
+      - ip: "192.168.241.2"
+        hostnames: ["unimore-cluster"]
+  cloudMetadata:
+    blockWithIptables: false
+  networkPolicy:
+    enabled: true
+    egressAllowRules:
+      privateIPs: false
+      dnsPortsPrivateIPs: false
+      dnsPortsCloudMetadataServer: false
+    egress:
+      - to:
+          - ipBlock:
+              cidr: 192.168.241.2/32
+        ports:
+          - port: 22
+            protocol: TCP
+prePuller:
+  hook:
+    enabled: false
+  continuous:
+    enabled: false
+scheduling:
+  userScheduler:
+    enabled: false
+cull:
+  enabled: false

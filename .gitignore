@@ -1,0 +1,20 @@
+# Public by default. Only these source families are candidates.
+*
+!/.gitignore
+!/README.md
+!/AGENTS.md
+!/lab
+!/docs/
+!/docs/*.md
+!/lib/
+!/lib/*.sh
+!/lib/*.py
+!/guest/
+!/guest/*.sh
+!/guest/*.py
+!/guest/values.yaml
+!/guest/slurm.conf
+!/guest/cgroup.conf
+!/tests/
+!/tests/*.py
+!/tests/*.sh

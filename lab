@@ -1,0 +1,60 @@
+#!/bin/bash
+# Entry point for the disposable, single-user UNIMORE lab.
+set -Eeuo pipefail
+umask 077
+export LC_ALL=C
+export REPO=$(cd "$(dirname "$0")" && pwd -P)
+: "${LAB_STATE:?Set LAB_STATE to a new absolute path outside the checkout}"
+[[ $EUID != 0 && $LAB_STATE == /* && $LAB_STATE =~ ^[a-zA-Z0-9._/-]+$ ]] || exit 2
+export STATE=$(realpath -m "$LAB_STATE")
+[[ "$STATE/" != "$REPO/"* && "$REPO/" != "$STATE/"* && ${#STATE} -lt 74 ]] || {
+    echo 'Choose a short, separate state path.' >&2; exit 2; }
+if [[ ${1:-} == prepare ]]; then
+    if [[ ! -e $STATE ]]; then mkdir -p "$STATE"; touch "$STATE/.unimore-lab-v1"; fi
+fi
+[[ -f $STATE/.unimore-lab-v1 && $(stat -c '%u:%a' "$STATE") == "$UID:700" ]] || {
+    echo 'Use a fresh private directory and run prepare first.' >&2; exit 2; }
+cd "$STATE"
+vm() { bash "$REPO/lib/vm.sh" "$@"; }
+hub() { vm hub ssh "$@"; }
+compute() { vm compute ssh "$@"; }
+pod() { hub 'sudo microk8s kubectl -n unimore exec -i jupyter-pilot -- bash -se'; }
+web() { python3 "$REPO/lib/web.py" "$@"; }
+if [[ ${1:-} == prepare ]]; then
+    bash "$REPO/lib/prepare.sh"
+    exit
+fi
+read -r HUB_PORT COMPUTE_PORT HTTP_PORT HUB_MASK COMPUTE_MASK < layout
+export HUB_PORT COMPUTE_PORT HTTP_PORT HUB_MASK COMPUTE_MASK
+case ${1:-} in
+  start)
+    for name in hub compute; do
+        if ! vm "$name" ssh true 2>/dev/null; then vm "$name" start; fi
+    done
+    for name in hub compute; do
+        for i in {1..100}; do
+            if vm "$name" ssh true 2>/dev/null; then break; fi
+            sleep 2
+        done
+        vm "$name" ssh 'cloud-init status --wait && hostname'
+    done ;;
+  provision) source "$REPO/lib/provision.sh" ;;
+  connect) source "$REPO/lib/connect.sh" ;;
+  test) source "$REPO/tests/job.sh" ;;
+  persistence) source "$REPO/tests/persistence.sh" ;;
+  open) source "$REPO/lib/open.sh" ;;
+  close) ssh -F /dev/null -S "$STATE/tunnel" -O exit ubuntu@127.0.0.1 ;;
+  https-check|https-start) source "$REPO/lib/https.sh" ;;
+  status)
+    hub 'sudo microk8s kubectl get nodes; sudo microk8s kubectl -n unimore get pods,pvc'
+    compute 'sinfo; sudo sacct -a -X -S today -o JobID,State,ExitCode,Partition' ;;
+  pause) source "$REPO/lib/pause.sh" ;;
+  stop)
+    [[ -z $(compute 'squeue -h' || echo unknown) ]] || { echo 'Check Slurm first'; exit 1; }
+    [[ -z $(hub 'sudo microk8s kubectl -n unimore get pod -l component=singleuser-server -o name' || echo unknown) ]] ||
+        { echo 'Save work, check workflows and use Stop My Server first.'; exit 1; }
+    if [[ -S tunnel ]]; then bash "$REPO/lab" close; fi
+    compute 'sudo systemctl --no-block poweroff'
+    hub 'sudo systemctl --no-block poweroff' ;;
+  *) echo 'Usage: bash lab prepare|start|provision|connect|test|persistence|open|close|https-check|https-start|status|pause|stop'; exit 2 ;;
+esac

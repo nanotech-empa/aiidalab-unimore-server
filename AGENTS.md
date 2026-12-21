@@ -1,0 +1,9 @@
+# Ripresa del laboratorio UNIMORE
+
+1. Leggere README.md, docs/operations.md, docs/https.md e docs/next.md. Chiedere quale installazione si deve gestire solo se il contesto non lo chiarisce. Un clone pulito non conosce alcun server esistente.
+2. Per riprodurre usare una nuova directory LAB_STATE privata fuori dal clone. Non importare .aiida, volumi, cloud-init o credenziali reali. Su un'installazione esistente verificare prima lo stato e i job in corso. Non usare il test di persistenza su lavoro interattivo.
+3. Il percorso normale termina al test locale. Solo l'amministratore autorizzato decide se aprire il servizio esterno temporaneo, richiedere un certificato o cambiare il firewall. Non modificare partizioni, driver o assegnazione GPU durante il bootstrap.
+4. Verificare separatamente il login, il trasporto SSH, la coda, il processo AiiDA, il valore restituito e la persistenza. Non dichiarare qualificate le app scientifiche, le GPU o la capacità multiutente in base alla sola prova aritmetica.
+5. Se si modifica un progetto scientifico, consultare le procedure pertinenti nel repository di sviluppo indicato in docs/next.md. Tenere separati profili e interpreti. Non migrare configurazioni utente durante una verifica.
+6. Ogni branch è pubblico. Preparare solo i sorgenti esplicitamente autorizzati, eseguire `git diff --cached --check` e `python3 tests/audit.py`, poi rileggere il diff e i metadati. Il controllo esamina i blob dell'indice e un inventario chiuso di percorsi. Non controlla la storia precedente e non sostituisce la verifica manuale. Non pubblicare identificativi delle installazioni, dati, IP reali, log grezzi, chiavi o password, neppure temporaneamente.
+7. Riportare esiti e limiti senza identificatori locali. Se si lascia un test separato, fermarlo con la procedura documentata. Non fermare servizi preesistenti senza autorizzazione.
